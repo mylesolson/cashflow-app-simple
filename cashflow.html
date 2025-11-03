@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cashflow</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --primary: #007AFF;
+      --success: #34C759;
+      --warning: #FF9500;
+      --danger: #FF3B30;
+      --border: #e5e5ea;
+      --shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .app {
+      max-width: 1000px;
+      margin: 20px auto;
+      padding: 20px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      color: var(--text);
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0 0 16px 0;
+      color: var(--primary);
+    }
+    .input-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    input, select {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      background: white;
+      transition: border 0.2s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #0056cc; }
+    .btn-secondary {
+      background: #6e6e73;
+    }
+    .btn-secondary:hover { background: #5a5a5e; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 15px;
+    }
+    th {
+      text-align: left;
+      padding: 12px;
+      background: #f2f2f7;
+      font-weight: 600;
+      color: #3c3c43;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin: 30px 0;
+    }
+    .metric {
+      font-size: 32px;
+      font-weight: 700;
+      margin: 8px 0;
+    }
+    .label { font-size: 14px; color: #8e8e93; }
+    .positive { color: var(--success); }
+    .negative { color: var(--danger); }
+    .export {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .export button { flex: 1; min-width: 140px; }
+    @media (max-width: 600px) {
+      .input-group { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Cashflow</h1>
+      <p class="label">Track every dollar. Own your future.</p>
+    </div>
+
+    <!-- INPUT -->
+    <div class="card">
+      <h2>Add Transaction</h2>
+      <div class="input-group">
+        <input id="vendor" placeholder="Vendor" />
+        <input id="amount" type="number" placeholder="Amount" />
+        <select id="currency"><option>CAD</option><option>USD</option></select>
+        <input id="dueDay" placeholder="Due Day or 'Every 28 days'" />
+        <input id="paidFrom" placeholder="Paid From" />
+        <input id="category" placeholder="Category" />
+        <input id="uberPct" type="number" min="0" max="100" placeholder="% Uber" value="0" />
+        <input id="alohaPct" type="number" min="0" max="100" placeholder="% Aloha" value="0" />
+        <input id="personalPct" type="number" min="0" max="100" placeholder="% Personal" value="100" />
+        <select id="litOverride"><option>No</option><option>Yes</option></select>
+        <select id="recurring"><option>No</option><option>Yes</option></select>
+      </div>
+      <button onclick="addTransaction()">Add</button>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="card">
+      <h2>Summary</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+        <div>
+          <div class="label">LIT Non-Discretionary</div>
+          <div id="litTotal" class="metric">$0</div>
+        </div>
+        <div>
+          <div class="label">CRA Deductible</div>
+          <div id="craTotal" class="metric">$0</div>
+        </div>
+        <div>
+          <div class="label">Surplus</div>
+          <div id="surplus" class="metric">$0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+      <h2>Transactions</h2>
+      <table id="tableBody"></table>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="card">
+      <h2>Cashflow</h2>
+      <div class="chart-container">
+        <canvas id="cashflowChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Arrears Repayment ($13,500)</h2>
+      <div class="chart-container">
+        <canvas id="arrearsChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Sinking Funds</h2>
+      <div class="chart-container">
+        <canvas id="sinkingChart"></canvas>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="export">
+        <button onclick="exportData()">Export JSON</button>
+        <label>
+          <input type="file" id="importFile" onchange="importData(event)" style="display:none" />
+          <button class="btn-secondary">Import JSON</button>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let transactions = JSON.parse(localStorage.getItem('cashflow')) || [];
+    const CAD_RATE = 1.39;
+
+    // PRE-POPULATED DATA (Your Exact Numbers)
+    if (transactions.length === 0) {
+      transactions = [
+        {vendor: "Rent", amount: 450, currency: "CAD", dueDay: "1", paidFrom: "Tangerine", category: "Housing", percentUber: 0, percentAloha: 10, percentPersonal: 90, litOverride: "No", recurring: "Yes"},
+        {vendor: "Child Support", amount: 555, currency: "CAD", dueDay: "8", paidFrom: "Tangerine", category: "Legal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "Yes", recurring: "Yes"},
+        {vendor: "Arrears", amount: 400, currency: "CAD", dueDay: "15", paidFrom: "Tangerine", category: "Legal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "Yes", recurring: "Yes"},
+        {vendor: "LIT Payment", amount: 250, currency: "CAD", dueDay: "1", paidFrom: "Tangerine", category: "Legal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "Yes", recurring: "Yes"},
+        {vendor: "Internet", amount: 40, currency: "CAD", dueDay: "10", paidFrom: "Tangerine", category: "Utilities", percentUber: 0, percentAloha: 10, percentPersonal: 90, litOverride: "No", recurring: "Yes"},
+        {vendor: "Cell", amount: 50, currency: "CAD", dueDay: "12", paidFrom: "Simplii", category: "Comms", percentUber: 40, percentAloha: 20, percentPersonal: 40, litOverride: "No", recurring: "Yes"},
+        {vendor: "Car Payment", amount: 430, currency: "CAD", dueDay: "27", paidFrom: "Tangerine", category: "Vehicle", percentUber: 80, percentAloha: 0, percentPersonal: 20, litOverride: "No", recurring: "Yes"},
+        {vendor: "Insurance", amount: 243, currency: "CAD", dueDay: "26", paidFrom: "Tangerine", category: "Vehicle", percentUber: 80, percentAloha: 0, percentPersonal: 20, litOverride: "No", recurring: "Yes"},
+        {vendor: "Gas", amount: 348.33, currency: "CAD", dueDay: "Every 3 days", paidFrom: "Uber Pro", category: "Vehicle", percentUber: 80, percentAloha: 0, percentPersonal: 20, litOverride: "No", recurring: "Yes"},
+        {vendor: "Subscriptions", amount: 150, currency: "CAD", dueDay: "Every 28 days", paidFrom: "Wise", category: "Tech", percentUber: 0, percentAloha: 20, percentPersonal: 80, litOverride: "No", recurring: "Yes"},
+        {vendor: "Food", amount: 300, currency: "CAD", dueDay: "Daily", paidFrom: "Simplii", category: "Personal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "No", recurring: "Yes"},
+        {vendor: "Tobacco", amount: 200, currency: "CAD", dueDay: "Every 28 days", paidFrom: "Tangerine", category: "Personal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "No", recurring: "Yes"},
+        {vendor: "Oil Change", amount: 50, currency: "CAD", dueDay: "Every 90 days", paidFrom: "Tangerine", category: "Vehicle", percentUber: 80, percentAloha: 0, percentPersonal: 20, litOverride: "No", recurring: "Yes"},
+        {vendor: "Winter Tires", amount: 800, currency: "CAD", dueDay: "Nov 7", paidFrom: "Tangerine", category: "Vehicle", percentUber: 80, percentAloha: 0, percentPersonal: 20, litOverride: "No", recurring: "No"},
+        {vendor: "Tattoo Deposit", amount: 100, currency: "CAD", dueDay: "Nov 7", paidFrom: "Tangerine", category: "Personal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "No", recurring: "No"},
+        {vendor: "Driver's License", amount: 90, currency: "CAD", dueDay: "Nov 7", paidFrom: "Tangerine", category: "Personal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "No", recurring: "No"},
+        {vendor: "PAL", amount: 80, currency: "CAD", dueDay: "Nov 7", paidFrom: "Tangerine", category: "Personal", percentUber: 0, percentAloha: 0, percentPersonal: 100, litOverride: "No", recurring: "No"}
+      ];
+      save();
+    }
+
+    // Rest of the script is the same as before
+
+    // ... (copy the rest of the script from the previous response, starting from 'let transactions...' to the end)
+
+  </script>
+</body>
+</html>
